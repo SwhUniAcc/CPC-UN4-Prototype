@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Empty Classroom — 3D UN SDG 4 (2025 Report) Data Visualization</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #1e293b;
+            color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Fullscreen Interactive 3D Canvas */
+        #webgl-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+        #webgl-container.hovering-object {
+            cursor: pointer;
+        }
+
+        /* Subtle Architectural Edge Vignette */
+        .vignette-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            background: radial-gradient(circle at center, transparent 68%, rgba(15, 23, 42, 0.34) 100%);
+        }
+
+        /* Scroll Spacer strictly driving camera & scene motion */
+        #scroll-track {
+            position: relative;
+            width: 100%;
+            height: 680vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Compact Sliders in Reform HUD */
+        input[type="range"].reform-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].reform-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 2px solid #0f172a;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
+        }
+
+        /* Subtle Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- WebGL 3D School Canvas -->
+    <div id="webgl-container"></div>
+
+    <!-- Subtle Atmospheric Vignette -->
+    <div class="vignette-overlay"></div>
+
+    <!-- =======================================================================
+         EXECUTIVE TOP HUD: TITLE, ZONE INDICATOR, INCOME FILTER & SIMULATOR
+         ======================================================================= -->
+    <header class="fixed top-0 left-0 right-0 z-30 px-3 sm:px-6 pt-3.5 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+            <!-- Primary Top Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/88 backdrop-blur-md border border-slate-700/75 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-auto">
+                <!-- Brand & Active Room Indicator -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500 text-slate-950 font-sans font-extrabold text-[11px] flex flex-col items-center justify-center leading-none shrink-0 shadow-sm">
+                        <span class="text-[7px] tracking-wider uppercase">SDG</span>
+                        <span class="text-sm">4</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h1 class="text-xs sm:text-sm font-bold tracking-tight text-white">
+                                UN SDG 4 Observatory <span class="text-slate-400 font-normal hidden sm:inline">| 2025 Global Education Report</span>
+                            </h1>
+                            <span id="roomIndicatorBadge" class="hidden md:inline-block text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                                01 · Out-of-School Access
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 mt-0.5">
+                            Scroll to tour the classroom &bull; Hover or click any gold-outlined landmark to inspect 2025 UNSD indicators
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Country Income Tier Filter Pills -->
+                <div class="flex items-center gap-1 bg-slate-950/65 p-1 rounded-xl border border-slate-700/70" role="group" aria-label="Country Income Tier Filter">
+                    <button onclick="setIncomeFilter('all')" id="pill-all" class="income-pill px-3 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+                        Global Average
+                    </button>
+                    <button onclick="setIncomeFilter('high_fsm')" id="pill-high_fsm" class="income-pill px-3 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer">
+                        Low-Income / LDCs
+                    </button>
+                    <button onclick="setIncomeFilter('low_fsm')" id="pill-low_fsm" class="income-pill px-3 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer">
+                        High-Income
+                    </button>
+                </div>
+
+                <!-- Toggle Policy Levers Drawer -->
+                <button onclick="toggleLeversBar()" id="leversToggleBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-[11px] font-semibold transition cursor-pointer">
+                    <span>Policy Simulator</span>
+                    <span id="leversChevron">&#9662;</span>
+                </button>
+            </div>
+
+            <!-- Simplified Single-Slider Policy Reform Bar -->
+            <div id="policyLeversBar" class="bg-slate-900/90 backdrop-blur-md border border-slate-700/75 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-auto">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                    <!-- Single Unified SDG 4 Investment Slider -->
+                    <div class="flex-1">
+                        <div class="flex justify-between text-[11px] mb-1.5">
+                            <span class="text-slate-200 font-semibold">Global SDG 4 Investment &amp; Policy Acceleration</span>
+                            <span id="lblUnifiedReform" class="text-amber-300 font-mono font-semibold">0% (2025 Baseline)</span>
+                        </div>
+                        <input type="range" id="simUnified" class="reform-slider" min="0" max="100" value="0" oninput="applyPolicyLevers()">
+                    </div>
+
+                    <!-- Live Projected SDG 4 Impact Readout -->
+                    <div class="flex items-center justify-between sm:justify-end gap-4 bg-slate-950/60 border border-slate-700/70 rounded-xl px-3.5 py-1.5 shrink-0">
+                        <div>
+                            <span class="text-[9px] uppercase tracking-wider text-slate-400 block">Out-of-School</span>
+                            <span id="hudRefusalVal" class="text-sm font-mono font-bold text-white">36.0%</span>
+                        </div>
+                        <div class="h-6 w-px bg-slate-700/70"></div>
+                        <div>
+                            <span class="text-[9px] uppercase tracking-wider text-slate-400 block">Math Proficiency</span>
+                            <span id="hudAttritionVal" class="text-sm font-mono font-bold text-sky-300">44.0%</span>
+                        </div>
+                        <button onclick="resetPolicyLevers()" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- =======================================================================
+         HOVER / CLICK 3D OBJECT INSPECTION CARD
+         ======================================================================= -->
+    <div id="objectTooltip" class="hidden fixed z-40 max-w-xs bg-slate-900/95 backdrop-blur-md border border-amber-400/55 rounded-2xl p-4 shadow-2xl pointer-events-none transition-opacity duration-150">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span id="ttZoneTag" class="text-[9px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/25">
+                INDICATOR 01
+            </span>
+            <span id="ttObjectType" class="text-[9px] font-mono text-slate-400 uppercase">
+                LANDMARK
+            </span>
+        </div>
+        <h3 id="ttTitle" class="text-xs font-bold text-white tracking-tight">
+            Out-of-School Desks
+        </h3>
+        <div class="mt-2 flex items-baseline gap-2 font-mono">
+            <span id="ttBigNumber" class="text-2xl font-extrabold text-amber-300">
+                272M
+            </span>
+            <span id="ttSubStat" class="text-[11px] text-slate-300">
+                36% in low-income countries
+            </span>
+        </div>
+        <p id="ttTakeaway" class="mt-2 text-[11px] text-slate-300 leading-relaxed">
+            36% of school-aged children in low-income countries are out of school vs 3% in high-income nations.
+        </p>
+        <div class="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between text-[9px] font-mono text-slate-400">
+            <span>UNSD SDG Report 2025</span>
+            <span class="text-amber-300/90">Goal 4</span>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         BOTTOM SCROLL PROGRESS BAR WITH 5 QUICK-JUMP WAYPOINTS
+         ======================================================================= -->
+    <footer class="fixed bottom-3.5 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none">
+        <div class="max-w-4xl mx-auto bg-slate-900/88 backdrop-blur-md border border-slate-700/75 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-auto">
+            <div class="flex items-center justify-between gap-1 sm:gap-2 text-[11px] mb-2">
+                <button onclick="jumpToZone(0.03)" id="wp-0" class="wp-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-sm transition cursor-pointer">
+                    01 Out of School
+                </button>
+                <button onclick="jumpToZone(0.28)" id="wp-1" class="wp-btn px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-800 text-slate-300 font-medium transition cursor-pointer">
+                    02 Completion &amp; ECE
+                </button>
+                <button onclick="jumpToZone(0.54)" id="wp-2" class="wp-btn px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-800 text-slate-300 font-medium transition cursor-pointer">
+                    03 Learning &amp; Literacy
+                </button>
+                <button onclick="jumpToZone(0.78)" id="wp-3" class="wp-btn px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-800 text-slate-300 font-medium transition cursor-pointer">
+                    04 Infrastructure
+                </button>
+                <button onclick="jumpToZone(0.97)" id="wp-4" class="wp-btn px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-800 text-slate-300 font-medium transition cursor-pointer">
+                    05 SDG 4 Target
+                </button>
+                <span id="scrollPctText" class="text-sky-300 font-mono font-bold pl-1 w-9 text-right">0%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="bottomProgressFill" class="h-full bg-gradient-to-r from-sky-400 via-sky-300 to-amber-400 w-0"></div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Invisible Scroll Spacer (Strictly drives camera & physical world) -->
+    <div id="scroll-track"></div>
+
+    <script>
+        // =====================================================================
+        // 1. UN SDG REPORT 2025 (GOAL 4) BENCHMARKS & POLICY CALCULATIONS
+        // Source: https://unstats.un.org/sdgs/report/2025/goal-04/
+        // =====================================================================
+        const TIER_BENCHMARKS = {
+            all: {
+                name: 'Global (UN SDG 4 2025)',
+                outOfSchoolMillions: '272M',
+                outOfSchoolLowIncome: 36.0,
+                outOfSchoolHighIncome: 3.0,
+                primaryCompletion: 88,
+                lowerSecCompletion: 78,
+                upperSecCompletion: 60,
+                eceAge3to5: 40,
+                eceOneYearBefore: 75,
+                readingProfPrimary: 58,
+                mathProfPrimary: 44,
+                mathDropLowerSec: 15,
+                readingDropLowerSec: 10,
+                illiterateAdults: '754M',
+                womenIlliterateShare: 63,
+                youthLiteracy: 93,
+                adultLiteracy: 88,
+                lackBasicInfraPct: 20,
+                lackDigitalToolsPct: 50,
+                lackDisabilityInfraPct: 50,
+                // Non-completion & drop-off curve across 9 stages (ECE 3-5, Pre-Pri, Pri, Lower Sec, Upper Sec, Read Gap, Math Gap, Rural Gap, Wealth Gap)
+                stageLabels: ['ECE', 'PRE', 'PRI', 'L-SEC', 'U-SEC', 'READ', 'MATH', 'RURAL', 'WLTH'],
+                stageNames: [
+                    'Pre-Primary (Ages 3–5)',
+                    'Organized Learning (1 Yr Pre-Primary)',
+                    'Primary Completion (2024)',
+                    'Lower Secondary Completion (2024)',
+                    'Upper Secondary Completion (2024)',
+                    'Primary Reading Non-Proficiency',
+                    'Primary Math Non-Proficiency',
+                    'Rural–Urban Lower Sec Inequity',
+                    'Wealth Disparity Across Countries'
+                ],
+                stageNonCompletionCurve: [60, 25, 12, 22, 40, 42, 56, 60, 90]
+            },
+            high_fsm: {
+                name: 'Low-Income Countries / LDCs',
+                outOfSchoolMillions: '272M (>50% SSA)',
+                outOfSchoolLowIncome: 36.0,
+                outOfSchoolHighIncome: 3.0,
+                primaryCompletion: 67,
+                lowerSecCompletion: 47,
+                upperSecCompletion: 28,
+                eceAge3to5: 27,
+                eceOneYearBefore: 48.6,
+                readingProfPrimary: 18,
+                mathProfPrimary: 14,
+                mathDropLowerSec: 15,
+                readingDropLowerSec: 10,
+                illiterateAdults: '754M (SSA 69% lit.)',
+                womenIlliterateShare: 63,
+                youthLiteracy: 79,
+                adultLiteracy: 69,
+                lackBasicInfraPct: 50,
+                lackDigitalToolsPct: 67,
+                lackDisabilityInfraPct: 80,
+                stageLabels: ['ECE', 'PRE', 'PRI', 'L-SEC', 'U-SEC', 'READ', 'MATH', 'RURAL', 'WLTH'],
+                stageNames: [
+                    'Sub-Saharan Africa ECE (Ages 3–5)',
+                    'Sub-Saharan Africa Pre-Primary',
+                    'Low-Income Primary Non-Completion',
+                    'Low-Income Lower Sec Non-Completion',
+                    'Low-Income Upper Sec Non-Completion',
+                    'LDC Primary Reading Deficit',
+                    'LDC Primary Math Deficit',
+                    'LDC Primary Schools Lacking Power',
+                    'LDCs Lacking Disability Facilities'
+                ],
+                stageNonCompletionCurve: [73, 51.4, 33, 53, 72, 82, 86, 50, 80]
+            },
+            low_fsm: {
+                name: 'High-Income / Europe & N. America',
+                outOfSchoolMillions: '3% Out-of-School',
+                outOfSchoolLowIncome: 3.0,
+                outOfSchoolHighIncome: 3.0,
+                primaryCompletion: 99,
+                lowerSecCompletion: 97,
+                upperSecCompletion: 91,
+                eceAge3to5: 84,
+                eceOneYearBefore: 96,
+                readingProfPrimary: 86,
+                mathProfPrimary: 82,
+                mathDropLowerSec: 15,
+                readingDropLowerSec: 10,
+                illiterateAdults: '<2% Illiterate',
+                womenIlliterateShare: 52,
+                youthLiteracy: 99,
+                adultLiteracy: 98,
+                lackBasicInfraPct: 2,
+                lackDigitalToolsPct: 10,
+                lackDisabilityInfraPct: 15,
+                stageLabels: ['ECE', 'PRE', 'PRI', 'L-SEC', 'U-SEC', 'READ', 'MATH', 'ICT-S', 'ICT-C'],
+                stageNames: [
+                    'High-Income ECE (Ages 3–5)',
+                    'High-Income Pre-Primary (1 Yr Before)',
+                    'High-Income Primary Completion',
+                    'High-Income Lower Sec Completion',
+                    'High-Income Upper Sec Completion',
+                    '2018–2022 Reading Drop (-10 pts)',
+                    '2018–2022 Math Drop (-15 pts)',
+                    'Internet Users Lacking Online Safety',
+                    'Internet Users Lacking Content Creation'
+                ],
+                stageNonCompletionCurve: [16, 4, 1, 3, 9, 14, 18, 43, 40]
+            }
+        };
+
+        let activeTier = 'all';
+        let reformState = {
+            overall: 0 // 0..100% Unified SDG 4 Investment & Reform
+        };
+
+        function getEffectiveMetrics() {
+            const base = TIER_BENCHMARKS[activeTier];
+            const reformScore = reformState.overall / 100;
+            const effectiveOutOfSchool = Math.max(1.5, base.outOfSchoolLowIncome * (1 - reformScore * 0.75));
+            const effectiveMathProf = Math.min(95.0, base.mathProfPrimary + reformScore * 45.0);
+            const effectiveReadProf = Math.min(97.0, base.readingProfPrimary + reformScore * 38.0);
+            const effectiveLackInfra = Math.max(2.0, base.lackBasicInfraPct * (1 - reformScore * 0.88));
+
+            return {
+                base,
+                effectiveOutOfSchool,
+                effectiveMathProf,
+                effectiveReadProf,
+                effectiveLackInfra,
+                reformScore
+            };
+        }
+
+        // =====================================================================
+        // 2. PROCEDURAL CANVAS TEXTURES (NO EXTERNAL URLS)
+        // =====================================================================
+        function makeLinoleumTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // Clean architectural terrazzo slate floor
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Soft daylight reflections across polished tile
+            for (let i = 0; i < 45; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const r = 24 + Math.random() * 64;
+                const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+                g.addColorStop(0, i % 2 === 0 ? 'rgba(226, 232, 240, 0.11)' : 'rgba(15, 23, 42, 0.14)');
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Terrazzo mineral speckles
+            const colors = ['#475569', '#64748b', '#1e293b', '#94a3b8'];
+            for (let i = 0; i < 950; i++) {
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.2, 2.2);
+            }
+
+            // Crisp architectural tile seams
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+            ctx.lineWidth = 2.5;
+            for (let s = 0; s <= 512; s += 128) {
+                ctx.beginPath();
+                ctx.moveTo(s, 0);
+                ctx.lineTo(s, 512);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, s);
+                ctx.lineTo(512, s);
+                ctx.stroke();
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(6, 7);
+            return tex;
+        }
+
+        function makeDampPlasterTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // Bright institutional architectural plaster upper wall
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(0, 0, 512, 315);
+
+            // Refined slate lower dado panel
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, 315, 512, 197);
+
+            // Clean architectural dado rail moulding
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 308, 512, 12);
+
+            // Subtle architectural panel seams & light tonal variation
+            for (let d = 0; d < 16; d++) {
+                const dx = (d * 67) % 490;
+                const dh = 40 + (d * 23) % 120;
+                const grad = ctx.createLinearGradient(0, 0, 0, dh);
+                grad.addColorStop(0, 'rgba(30, 41, 59, 0.18)');
+                grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(dx, 0, 18 + (d % 16), dh);
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 1);
+            return tex;
+        }
+
+        function makeWoodTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            // Warm natural classroom oak
+            ctx.fillStyle = '#7c583c';
+            ctx.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 256; y += 3) {
+                ctx.fillStyle = y % 6 === 0 ? 'rgba(62, 41, 26, 0.24)' : 'rgba(168, 126, 92, 0.22)';
+                ctx.fillRect(0, y, 256, 2);
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function makeChalkboardTexture(isPositiveState = false) {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = isPositiveState ? '#1b4332' : '#1e352f';
+            ctx.fillRect(0, 0, 512, 256);
+
+            // Soft chalk shading
+            for (let i = 0; i < 28; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 256;
+                const r = 18 + Math.random() * 48;
+                const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+                g.addColorStop(0, 'rgba(241, 245, 249, 0.08)');
+                g.addColorStop(1, 'rgba(241, 245, 249, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Chalk message driven by slider progress
+            ctx.fillStyle = isPositiveState ? 'rgba(253, 224, 71, 0.98)' : 'rgba(248, 250, 252, 0.94)';
+            ctx.font = 'bold 34px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isPositiveState ? 'we love school' : 'where is our funding', 256, 128);
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function makeRedSlipTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#b91c1c';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#fef2f2';
+            ctx.fillRect(10, 12, 108, 18);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 10px monospace';
+            ctx.fillText('OUT OF SCHOOL', 16, 25);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function makeLockerDoorTexture(label, damageRatio) {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = damageRatio > 0.5 ? '#3b4d63' : '#4b607a';
+            ctx.fillRect(0, 0, 128, 256);
+
+            // Crisp architectural locker louver vents
+            ctx.fillStyle = '#1e293b';
+            for (let v = 0; v < 5; v++) {
+                ctx.fillRect(26, 36 + v * 12, 76, 5);
+            }
+
+            // Stage label plate
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(24, 118, 80, 26);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 14px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label || 'SDG4', 64, 131);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        // =====================================================================
+        // 3. THREE.JS SCENE, PROCEDURAL 3D SCHOOL & EVERYDAY DATA OBJECTS
+        // =====================================================================
+        let scene, camera, renderer, raycaster, mouseNDC;
+        let cameraSpline, lookAtSpline;
+        let targetScroll = 0;
+        let currentScroll = 0;
+        let lastRenderedScroll = -1;
+
+        // Interactive & Dynamic 3D Object References
+        const interactiveMeshes = [];
+        const interactiveTargets = [];
+        let hoveredTarget = null;
+
+        // Zone 1 dynamic objects (Desks, Chairs, Red Absence Slips)
+        const leftDeskChairs = [];   // High-FSM aisle (x = -2.8)
+        const rightDeskChairs = [];  // Low-FSM aisle (x = +2.8)
+        let leftAbsenceStack, rightAbsenceStack;
+
+        // Zone 2 dynamic objects (Lockers Y3..Y11)
+        const yearLockers = [];
+        let lastLockerTier = null;
+
+        // Zone 3 dynamic objects (Teacher Desk Admin Towers, Sand Hourglass, Pastoral Trays)
+        const adminPaperStacks = [];
+        let hourglassTopSand, hourglassBottomSand;
+        let pastoralTraysGroup;
+
+        // Zone 4 dynamic objects (Ceiling Leak Rain Buckets & Falling Droplets)
+        const leakBuckets = [];
+        const waterDroplets = [];
+        let boardSurfaceMesh = null;
+        let lastChalkPositiveState = null;
+
+        // Zone 5 dynamic objects (Governing Body Balance Scale, Restored Desk, Reform Door)
+        let scaleBeamGroup, leftScalePan, rightScalePan, reformDoorPivot, reformDeskGroup;
+        let warmReformLight, dustPoints, hemiLight, glowingPortalMat;
+        const zonePointLights = [];
+        const lightShaftMeshes = [];
+        const vibrantMaterials = {};
+
+        function initThreeScene() {
+            const container = document.getElementById('webgl-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1e293b);
+            scene.fog = new THREE.FogExp2(0x1e293b, 0.016);
+
+            camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.25;
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouseNDC = new THREE.Vector2(-99, -99);
+
+            // Procedural Materials
+            const matFloor = new THREE.MeshStandardMaterial({
+                map: makeLinoleumTexture(),
+                roughness: 0.42,
+                metalness: 0.1
+            });
+            const matWall = new THREE.MeshStandardMaterial({
+                map: makeDampPlasterTexture(),
+                roughness: 0.82,
+                metalness: 0.04
+            });
+            const matCeiling = new THREE.MeshStandardMaterial({
+                color: 0x475569,
+                roughness: 0.88
+            });
+            const matWood = new THREE.MeshStandardMaterial({
+                map: makeWoodTexture(),
+                roughness: 0.58,
+                metalness: 0.06
+            });
+            const matSteel = new THREE.MeshStandardMaterial({
+                color: 0x64748b,
+                roughness: 0.38,
+                metalness: 0.55
+            });
+            const matAmber = new THREE.MeshStandardMaterial({
+                color: 0xf59e0b,
+                emissive: 0xb45309,
+                emissiveIntensity: 0.35,
+                roughness: 0.32
+            });
+            const matPaper = new THREE.MeshStandardMaterial({
+                color: 0xf1f5f9,
+                roughness: 0.78
+            });
+            const matRedSlip = new THREE.MeshStandardMaterial({
+                map: makeRedSlipTexture(),
+                roughness: 0.7
+            });
+            const shaftMat = new THREE.MeshBasicMaterial({
+                color: 0xbae6fd,
+                transparent: true,
+                opacity: 0.085,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+            const windowPaneMat = new THREE.MeshBasicMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.45
+            });
+
+            // -----------------------------------------------------------------
+            // LIGHTING (Crisp Daylight Studio -> Warm Golden Hour Sunlight)
+            // -----------------------------------------------------------------
+            hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x475569, 1.45);
+            scene.add(hemiLight);
+
+            const zoneLights = [
+                { z: 3.5, baseColor: 0xf1f5f9, vibrantColor: 0xfef08a, intensity: 1.75, dist: 18 },
+                { z: -0.5, baseColor: 0xe0f2fe, vibrantColor: 0x7dd3fc, intensity: 1.65, dist: 18 },
+                { z: -4.2, baseColor: 0xfef3c7, vibrantColor: 0xfdba74, intensity: 1.75, dist: 18 },
+                { z: -6.0, baseColor: 0xe2e8f0, vibrantColor: 0x6ee7b7, intensity: 1.65, dist: 18 }
+            ];
+            zoneLights.forEach((zl) => {
+                const pt = new THREE.PointLight(zl.baseColor, zl.intensity, zl.dist, 1.4);
+                pt.position.set(0, 4.05, zl.z);
+                scene.add(pt);
+                zonePointLights.push({
+                    light: pt,
+                    baseColor: new THREE.Color(zl.baseColor),
+                    vibrantColor: new THREE.Color(zl.vibrantColor),
+                    baseIntensity: zl.intensity
+                });
+            });
+
+            // Store references to materials & light shafts so sliders dynamically shift their vibrance
+            vibrantMaterials.floor = matFloor;
+            vibrantMaterials.wall = matWall;
+            vibrantMaterials.wood = matWood;
+            vibrantMaterials.steel = matSteel;
+            vibrantMaterials.amber = matAmber;
+            vibrantMaterials.shaftMat = shaftMat;
+            vibrantMaterials.windowPaneMat = windowPaneMat;
+
+            warmReformLight = new THREE.PointLight(0xfde68a, 1.8, 18, 1.3);
+            warmReformLight.position.set(-3.2, 3.6, -5.2);
+            scene.add(warmReformLight);
+
+            // =================================================================
+            // ENCLOSED CLASSROOM ARCHITECTURE (13m x 4.4m x 15m)
+            // =================================================================
+            const roomW = 13.0;
+            const roomH = 4.4;
+            const roomD = 15.0;
+
+            const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), matFloor);
+            floorMesh.rotation.x = -Math.PI / 2;
+            scene.add(floorMesh);
+
+            const ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), matCeiling);
+            ceilMesh.rotation.x = Math.PI / 2;
+            ceilMesh.position.y = roomH;
+            scene.add(ceilMesh);
+
+            // Recessed Architectural Ceiling Light Panels
+            const ceilingPanelMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+            [-3.5, 2.0].forEach((pz) => {
+                [-2.8, 2.8].forEach((px) => {
+                    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), ceilingPanelMat);
+                    panel.rotation.x = Math.PI / 2;
+                    panel.position.set(px, roomH - 0.02, pz);
+                    scene.add(panel);
+                });
+            });
+
+            // Front (-Z), Back (+Z), West (-X), and East (+X) Walls
+            const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), matWall);
+            frontWall.position.set(0, roomH / 2, -roomD / 2);
+            scene.add(frontWall);
+
+            const backWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), matWall);
+            backWall.rotation.y = Math.PI;
+            backWall.position.set(0, roomH / 2, roomD / 2);
+            scene.add(backWall);
+
+            const westWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), matWall);
+            westWall.rotation.y = Math.PI / 2;
+            westWall.position.set(-roomW / 2, roomH / 2, 0);
+            scene.add(westWall);
+
+            const eastWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), matWall);
+            eastWall.rotation.y = -Math.PI / 2;
+            eastWall.position.set(roomW / 2, roomH / 2, 0);
+            scene.add(eastWall);
+
+            // West Clerestory Windows & Diagonal Sunlight Shafts
+            [-3.2, 2.6].forEach((wz) => {
+                const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, 2.6), matWood);
+                winFrame.position.set(-roomW / 2 + 0.06, 2.75, wz);
+                scene.add(winFrame);
+
+                const winPane = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.4), windowPaneMat);
+                winPane.rotation.y = Math.PI / 2;
+                winPane.position.set(-roomW / 2 + 0.14, 2.75, wz);
+                scene.add(winPane);
+
+                const shaft = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.2), shaftMat);
+                shaft.position.set(-3.8, 1.7, wz);
+                shaft.rotation.y = Math.PI / 2;
+                shaft.rotation.x = -0.58;
+                scene.add(shaft);
+                lightShaftMeshes.push(shaft);
+            });
+
+            // Helper: Register any 3D object/group with dual-layer golden outlines
+            function registerInteractive(rootObj, getTooltipFn) {
+                const record = {
+                    root: rootObj,
+                    getTooltip: getTooltipFn,
+                    outlines: []
+                };
+                interactiveTargets.push(record);
+
+                const meshes = [];
+                rootObj.traverse((child) => {
+                    if (child.isMesh && !child.userData.isOutlineHelper) {
+                        meshes.push(child);
+                    }
+                });
+
+                meshes.forEach((mesh) => {
+                    mesh.userData.interactiveTarget = record;
+                    interactiveMeshes.push(mesh);
+
+                    // 1. Crisp Golden Edge Lines
+                    const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 28);
+                    const lineMat = new THREE.LineBasicMaterial({
+                        color: 0xf59e0b,
+                        transparent: true,
+                        opacity: 0.85
+                    });
+                    const edgeLines = new THREE.LineSegments(edgesGeo, lineMat);
+                    edgeLines.userData.isOutlineHelper = true;
+                    mesh.add(edgeLines);
+
+                    // 2. Inverted-Hull Golden Silhouette
+                    const hullMat = new THREE.MeshBasicMaterial({
+                        color: 0xfbbf24,
+                        side: THREE.BackSide,
+                        transparent: true,
+                        opacity: 0.22,
+                        depthWrite: false,
+                        polygonOffset: true,
+                        polygonOffsetFactor: 2,
+                        polygonOffsetUnits: 2
+                    });
+                    const hullMesh = new THREE.Mesh(mesh.geometry, hullMat);
+                    hullMesh.scale.setScalar(1.028);
+                    hullMesh.userData.isOutlineHelper = true;
+                    mesh.add(hullMesh);
+
+                    record.outlines.push({ lineMat, hullMat, hullMesh });
+                });
+            }
+
+            // =================================================================
+            // 01: CENTER STUDENT DESKS (OUT-OF-SCHOOL REPRESENTATION)
+            // =================================================================
+            const zone1Group = new THREE.Group();
+            const deskRows = [-2.2, -0.6, 1.0];
+            const deskCols = [-2.4, -0.7];
+
+            deskRows.forEach((dz) => {
+                deskCols.forEach((dx) => {
+                    const unitGroup = new THREE.Group();
+
+                    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.72), matWood);
+                    desk.position.set(dx, 0.72, dz);
+                    unitGroup.add(desk);
+
+                    [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]].forEach(([lx, lz]) => {
+                        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.05), matSteel);
+                        leg.position.set(dx + lx, 0.36, dz + lz);
+                        unitGroup.add(leg);
+                    });
+
+                    const chairGroup = new THREE.Group();
+                    chairGroup.position.set(dx, 0, dz + 0.48);
+                    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.44), matWood);
+                    seat.position.y = 0.44;
+                    const back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.04), matWood);
+                    back.position.set(0, 0.65, 0.2);
+                    chairGroup.add(seat, back);
+                    unitGroup.add(chairGroup);
+
+                    zone1Group.add(unitGroup);
+                    leftDeskChairs.push({ unit: unitGroup, chair: chairGroup });
+                });
+            });
+
+            scene.add(zone1Group);
+
+            registerInteractive(zone1Group, () => {
+                const m = getEffectiveMetrics();
+                return {
+                    zone: '01 // OUT-OF-SCHOOL CHILDREN',
+                    type: 'STUDENT DESKS & CHAIRS',
+                    title: '272 Million Out of School (2023)',
+                    big: `${m.effectiveOutOfSchool.toFixed(1)}%`,
+                    sub: `${m.base.outOfSchoolMillions} globally | 3% in high-income`,
+                    desc: '36% of school-aged children and youth in low-income countries are out of school, with over half living in sub-Saharan Africa. Missing desks reflect absent learners.'
+                };
+            });
+
+            // =================================================================
+            // 02: EAST WALL COMPLETION & EARLY CHILDHOOD LOCKERS (9 STAGES)
+            // =================================================================
+            const zone2Group = new THREE.Group();
+            const bBase = TIER_BENCHMARKS[activeTier];
+
+            for (let i = 0; i < 9; i++) {
+                const lz = -4.2 + i * 0.85;
+                const damage = (bBase.stageNonCompletionCurve[i] || 30) / 100;
+
+                // Recessed locker cabinet body so the hinged door never clips or Z-fights with it
+                const lockerBody = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.05, 0.78), matSteel);
+                lockerBody.position.set(6.14, 1.025, lz);
+                zone2Group.add(lockerBody);
+
+                // Door hinge pivot placed cleanly in front of the locker cabinet front face (x = 5.85)
+                const doorPivot = new THREE.Group();
+                doorPivot.position.set(5.78, 1.025, lz + 0.37);
+                const doorTex = makeLockerDoorTexture(bBase.stageLabels[i], damage);
+                const doorSideMat = new THREE.MeshStandardMaterial({
+                    color: 0x3b4d63,
+                    roughness: 0.42,
+                    metalness: 0.48
+                });
+                const doorFrontMat = new THREE.MeshStandardMaterial({
+                    map: doorTex,
+                    roughness: 0.42,
+                    metalness: 0.48,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1
+                });
+                // BoxGeometry material order: [+X (inside), -X (front facing room), +Y, -Y, +Z, -Z]
+                const doorMaterials = [
+                    doorSideMat,
+                    doorFrontMat,
+                    doorSideMat,
+                    doorSideMat,
+                    doorSideMat,
+                    doorSideMat
+                ];
+                const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.98, 0.74), doorMaterials);
+                doorMesh.position.set(-0.025, 0, -0.37);
+                doorPivot.add(doorMesh);
+                zone2Group.add(doorPivot);
+
+                yearLockers.push({ doorPivot, doorFrontMat, index: i });
+            }
+            lastLockerTier = activeTier;
+
+            scene.add(zone2Group);
+
+            registerInteractive(zone2Group, () => {
+                const m = getEffectiveMetrics();
+                return {
+                    zone: '02 // COMPLETION & EARLY CHILDHOOD',
+                    type: '9-STAGE SCHOOL LOCKERS',
+                    title: 'Completion & Pre-Primary Gaps (2024)',
+                    big: `${m.base.upperSecCompletion}%`,
+                    sub: `Upper Sec | ${m.base.primaryCompletion}% Primary | ${m.base.eceAge3to5}% ECE (3–5)`,
+                    desc: 'Global completion reached 88% primary, 78% lower secondary, and 60% upper secondary in 2024, while early childhood enrolment stagnated at 40%.'
+                };
+            });
+
+            // =================================================================
+            // 03: FRONT-RIGHT TEACHER'S DESK (LEARNING, LITERACY & ICT DEFICITS)
+            // =================================================================
+            const zone3Group = new THREE.Group();
+            zone3Group.position.set(3.1, 0, -4.6);
+            zone3Group.rotation.y = -0.25;
+
+            const tDeskTop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.95), matWood);
+            tDeskTop.position.y = 0.78;
+            zone3Group.add(tDeskTop);
+
+            [[-0.95, -0.38], [0.95, -0.38], [-0.95, 0.38], [0.95, 0.38]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), matSteel);
+                leg.position.set(lx, 0.39, lz);
+                zone3Group.add(leg);
+            });
+
+            // Three Paper Towers representing Math Proficiency, Reading Proficiency & Adult Literacy Gaps
+            [-0.55, 0.0, 0.55].forEach((sx, idx) => {
+                const stack = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.36, 0.72, 0.28),
+                    idx === 0 ? matAmber : matPaper
+                );
+                stack.position.set(sx, 1.185, 0);
+                zone3Group.add(stack);
+                adminPaperStacks.push(stack);
+            });
+
+            scene.add(zone3Group);
+
+            registerInteractive(zone3Group, () => {
+                const m = getEffectiveMetrics();
+                return {
+                    zone: '03 // LEARNING, LITERACY & ICT',
+                    type: 'TEACHER ASSESSMENT DESK',
+                    title: 'Foundational Proficiency & Literacy',
+                    big: `${m.effectiveMathProf.toFixed(0)}% / ${m.effectiveReadProf.toFixed(0)}%`,
+                    sub: `Primary Math & Reading | ${m.base.illiterateAdults} Illiterate Adults`,
+                    desc: 'Only 44% of primary students reach minimum math proficiency and 58% in reading; 754M adults remain illiterate (63% women), and only 57% of internet users have online safety skills.'
+                };
+            });
+
+            // =================================================================
+            // 04: FRONT WALL CHALKBOARD & ROOF-LEAK INFRASTRUCTURE BUCKET
+            // =================================================================
+            const zone4Group = new THREE.Group();
+
+            const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.9, 0.1), matWood);
+            boardFrame.position.set(-0.4, 2.15, -7.3);
+            zone4Group.add(boardFrame);
+
+            boardSurfaceMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(4.15, 1.68),
+                new THREE.MeshStandardMaterial({ map: makeChalkboardTexture(false), roughness: 0.85 })
+            );
+            lastChalkPositiveState = false;
+            boardSurfaceMesh.position.set(-0.4, 2.15, -7.24);
+            zone4Group.add(boardSurfaceMesh);
+
+            // Galvanized Rain Bucket & Water Fill beneath front-left leak
+            const bucketBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.22, 0.54, 18, 1, true),
+                matSteel
+            );
+            bucketBody.position.set(-2.2, 0.27, -6.5);
+            zone4Group.add(bucketBody);
+
+            const waterFill = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.25, 0.21, 0.52, 18),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.3 })
+            );
+            waterFill.position.set(-2.2, 0.34, -6.5);
+            zone4Group.add(waterFill);
+            leakBuckets.push({ waterFill });
+
+            const dropMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.035, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+            );
+            dropMesh.position.set(-2.2, 3.2, -6.5);
+            zone4Group.add(dropMesh);
+            waterDroplets.push({ mesh: dropMesh, offset: 0.25 });
+
+            scene.add(zone4Group);
+
+            registerInteractive(zone4Group, () => {
+                const m = getEffectiveMetrics();
+                return {
+                    zone: '04 // BASIC SCHOOL INFRASTRUCTURE',
+                    type: 'CHALKBOARD & LEAK BUCKET',
+                    title: 'Schools Lacking Basic Utilities',
+                    big: `>${m.effectiveLackInfra.toFixed(0)}%`,
+                    sub: `Primary schools lacking power, water or sanitation`,
+                    desc: 'Over 20% of primary schools globally lack electricity, drinking water, or sanitation; in LDCs over 50% lack electricity and 4 in 5 lack disability-adapted facilities.'
+                };
+            });
+
+            // =================================================================
+            // 05: FRONT-LEFT RESOURCE TABLE WITH SDG 4 EQUITY BALANCE SCALE
+            // =================================================================
+            const rearTableGroup = new THREE.Group();
+            rearTableGroup.position.set(-4.3, 0, -5.8);
+            rearTableGroup.rotation.y = 0.28;
+
+            const rtTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.09, 0.95), matWood);
+            rtTop.position.y = 0.78;
+            rearTableGroup.add(rtTop);
+            [[-1.05, -0.38], [1.05, -0.38], [-1.05, 0.38], [1.05, 0.38]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), matSteel);
+                leg.position.set(lx, 0.39, lz);
+                rearTableGroup.add(leg);
+            });
+            scene.add(rearTableGroup);
+
+            const scaleGroup = new THREE.Group();
+            scaleGroup.position.set(-4.3, 0.825, -5.8);
+            scaleGroup.rotation.y = 0.28;
+
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.2, 1.35, 16), matSteel);
+            pillar.position.y = 0.675;
+            scaleGroup.add(pillar);
+
+            scaleBeamGroup = new THREE.Group();
+            scaleBeamGroup.position.set(0, 1.32, 0);
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.055, 0.055), matAmber);
+            scaleBeamGroup.add(beam);
+
+            leftScalePan = new THREE.Group();
+            leftScalePan.position.set(-0.82, -0.26, 0);
+            const lPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.05, 16), matSteel);
+            const lWeight = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.34), matRedSlip);
+            lWeight.position.y = 0.2;
+            leftScalePan.add(lPlate, lWeight);
+            scaleBeamGroup.add(leftScalePan);
+
+            rightScalePan = new THREE.Group();
+            rightScalePan.position.set(0.82, -0.26, 0);
+            const rPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.05, 16), matSteel);
+            const rWeight = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.34), matAmber);
+            rWeight.position.y = 0.14;
+            rightScalePan.add(rPlate, rWeight);
+            scaleBeamGroup.add(rightScalePan);
+
+            scaleGroup.add(scaleBeamGroup);
+            scene.add(scaleGroup);
+
+            registerInteractive(scaleGroup, () => {
+                const m = getEffectiveMetrics();
+                return {
+                    zone: '05 // SDG 4 POLICY TARGETS',
+                    type: 'EQUITY & FINANCING SCALE',
+                    title: 'Simulated SDG 4 Acceleration',
+                    big: `${(m.reformScore * 100).toFixed(0)}%`,
+                    sub: `Math prof. ${m.effectiveMathProf.toFixed(1)}% | Out-of-school ${m.effectiveOutOfSchool.toFixed(1)}%`,
+                    desc: 'Drag the SDG 4 Goal Simulator slider at the top to balance access, learning quality, and school infrastructure.'
+                };
+            });
+
+            // Subtle Floating Dust Motes inside the Closed Classroom
+            const dustCount = 160;
+            const dustGeo = new THREE.BufferGeometry();
+            const dustPos = new Float32Array(dustCount * 3);
+            for (let i = 0; i < dustCount; i++) {
+                dustPos[i * 3] = (Math.random() - 0.5) * (roomW - 1.2);
+                dustPos[i * 3 + 1] = 0.25 + Math.random() * (roomH - 0.6);
+                dustPos[i * 3 + 2] = (Math.random() - 0.5) * (roomD - 1.2);
+            }
+            dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+            const dustMat = new THREE.PointsMaterial({
+                color: 0xd8c3a5,
+                size: 0.04,
+                transparent: true,
+                opacity: 0.38
+            });
+            dustPoints = new THREE.Points(dustGeo, dustMat);
+            scene.add(dustPoints);
+
+            // Collision-Free Closed-Classroom Camera Orbit Spline
+            // Smooth clockwise circuit ending at the Front-Left SDG 4 Policy Target table
+            cameraSpline = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-3.8, 1.75, 4.2),   // 01: Facing center student desks & out-of-school register
+                new THREE.Vector3(1.4, 1.8, 3.6),     // 02: Looking toward East wall lockers
+                new THREE.Vector3(2.4, 1.8, -1.2),    // 03: Facing Front-Right teacher's desk
+                new THREE.Vector3(-0.6, 1.85, -3.2),  // 04: Facing Front chalkboard & window leak
+                new THREE.Vector3(-1.3, 1.85, -2.5),  // 04b: Gentle pull back & pan left along front aisle
+                new THREE.Vector3(-1.8, 1.85, -2.1)   // 05: Pulled back so full equity scale & table fit in frame
+            ]);
+
+            lookAtSpline = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-1.6, 1.05, -0.8),  // Look at student desks & register
+                new THREE.Vector3(5.8, 1.25, -0.8),   // Look at East wall lockers
+                new THREE.Vector3(3.1, 1.1, -4.6),    // Look at Teacher's desk
+                new THREE.Vector3(-0.8, 2.0, -7.2),   // Look at Front chalkboard
+                new THREE.Vector3(-2.6, 1.55, -6.5),  // 04b: Smooth gaze turn toward front-left corner
+                new THREE.Vector3(-4.3, 1.35, -5.8)   // Look at Front-Left equity scale
+            ]);
+
+            syncPhysicalObjectsToData();
+            updateSceneForScroll(0, true);
+        }
+
+        function setTargetHighlight(targetRecord, isHighlighted) {
+            if (!targetRecord || !targetRecord.outlines) return;
+            targetRecord.outlines.forEach(({ lineMat, hullMat, hullMesh }) => {
+                if (isHighlighted) {
+                    lineMat.color.setHex(0xfef08a);
+                    lineMat.opacity = 1.0;
+                    hullMat.color.setHex(0xfde047);
+                    hullMat.opacity = 0.46;
+                    hullMesh.scale.setScalar(1.06);
+                } else {
+                    lineMat.color.setHex(0xf59e0b);
+                    lineMat.opacity = 0.85;
+                    hullMat.color.setHex(0xfbbf24);
+                    hullMat.opacity = 0.22;
+                    hullMesh.scale.setScalar(1.032);
+                }
+            });
+        }
+
+        function updateSceneForScroll(progress, forceRender) {
+            if (!camera || !renderer || !cameraSpline || !lookAtSpline) return;
+            if (!forceRender && Math.abs(progress - lastRenderedScroll) < 0.00005) return;
+            lastRenderedScroll = progress;
+
+            // Use arc-length parameterization (getPointAt) for constant, even camera speed across all zones
+            const camPos = cameraSpline.getPointAt(progress);
+            const lookPos = lookAtSpline.getPointAt(progress);
+            camera.position.copy(camPos);
+            camera.lookAt(lookPos);
+
+            // Subtle scroll-linked animation of dust motes & falling roof droplets
+            if (dustPoints) {
+                dustPoints.rotation.y = progress * 0.45;
+                dustPoints.position.y = Math.sin(progress * Math.PI * 6) * 0.12;
+            }
+            waterDroplets.forEach((d) => {
+                const cycle = (progress * 18 + d.offset) % 1;
+                d.mesh.position.y = 4.2 - cycle * 3.85;
+            });
+
+            // Update bottom progress bar & active zone badge
+            const pct = Math.round(progress * 100);
+            const pctEl = document.getElementById('scrollPctText');
+            const fillEl = document.getElementById('bottomProgressFill');
+            if (pctEl) pctEl.textContent = `${pct}%`;
+            if (fillEl) fillEl.style.width = `${pct}%`;
+
+            const zoneBadges = [
+                '01 · Out-of-School Access',
+                '02 · Completion & Early Childhood',
+                '03 · Learning & Literacy Outcomes',
+                '04 · School Infrastructure',
+                '05 · SDG 4 Policy Targets'
+            ];
+            const activeZoneIdx = progress < 0.16 ? 0 : progress < 0.36 ? 1 : progress < 0.56 ? 2 : progress < 0.84 ? 3 : 4;
+            const badgeEl = document.getElementById('roomIndicatorBadge');
+            if (badgeEl) badgeEl.textContent = zoneBadges[activeZoneIdx];
+
+            for (let w = 0; w < 5; w++) {
+                const wpBtn = document.getElementById(`wp-${w}`);
+                if (!wpBtn) continue;
+                if (w === activeZoneIdx) {
+                    wpBtn.className = 'wp-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-sm transition cursor-pointer';
+                } else {
+                    wpBtn.className = 'wp-btn px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-800 text-slate-300 font-medium transition cursor-pointer';
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function syncPhysicalObjectsToData() {
+            const m = getEffectiveMetrics();
+
+            // Update HUD Readouts
+            const hudRefusal = document.getElementById('hudRefusalVal');
+            const hudAttrition = document.getElementById('hudAttritionVal');
+            if (hudRefusal) hudRefusal.textContent = `${m.effectiveOutOfSchool.toFixed(1)}%`;
+            if (hudAttrition) hudAttrition.textContent = `${m.effectiveMathProf.toFixed(1)}%`;
+
+            // Zone 1: Desks disappear/reappear proportionally to out-of-school rate
+            const totalUnits = leftDeskChairs.length;
+            const missingUnits = Math.min(totalUnits - 1, Math.round((m.effectiveOutOfSchool / 36.0) * (totalUnits - 1)));
+            leftDeskChairs.forEach((dc, idx) => {
+                const isMissing = idx < missingUnits;
+                dc.unit.visible = !isMissing;
+            });
+
+            // Zone 2: Locker door tilt & front texture reflect non-completion / disparity curve
+            const tierChanged = lastLockerTier !== activeTier;
+            yearLockers.forEach((yl, idx) => {
+                const gapRatio = (m.base.stageNonCompletionCurve[idx] || 30) / 100;
+                const mitigatedRatio = gapRatio * (1 - m.reformScore * 0.65);
+                if (yl.doorPivot) {
+                    yl.doorPivot.rotation.y = -mitigatedRatio * 0.72;
+                }
+                if (tierChanged && yl.doorFrontMat) {
+                    if (yl.doorFrontMat.map) yl.doorFrontMat.map.dispose();
+                    yl.doorFrontMat.map = makeLockerDoorTexture(m.base.stageLabels[idx], gapRatio);
+                    yl.doorFrontMat.needsUpdate = true;
+                }
+            });
+            lastLockerTier = activeTier;
+
+            // Zone 3: Teacher assessment paper towers reflect proficiency & literacy gaps
+            adminPaperStacks.forEach((stack, idx) => {
+                const gapVal = idx === 0
+                    ? (100 - m.effectiveMathProf) / 100
+                    : idx === 1
+                        ? (100 - m.effectiveReadProf) / 100
+                        : (100 - m.base.adultLiteracy) / 100;
+                const stackScale = Math.max(0.2, gapVal);
+                stack.scale.y = stackScale;
+                stack.position.y = 0.825 + 0.36 * stackScale;
+            });
+
+            // Zone 4: Leak buckets empty & chalkboard text updates as investment rises
+            leakBuckets.forEach((lb) => {
+                const waterScale = Math.max(0.05, 1 - m.reformScore * 0.92);
+                lb.waterFill.scale.y = waterScale;
+                lb.waterFill.position.y = 0.08 + 0.26 * waterScale;
+            });
+
+            const isPositiveChalk = m.reformScore > 0.5;
+            if (boardSurfaceMesh && isPositiveChalk !== lastChalkPositiveState) {
+                lastChalkPositiveState = isPositiveChalk;
+                if (boardSurfaceMesh.material.map) {
+                    boardSurfaceMesh.material.map.dispose();
+                }
+                boardSurfaceMesh.material.map = makeChalkboardTexture(isPositiveChalk);
+                boardSurfaceMesh.material.needsUpdate = true;
+            }
+
+            // Zone 5: Reform Door opens & Equity Balance Scale levels out
+            if (reformDoorPivot) {
+                reformDoorPivot.rotation.y = -0.25 - m.reformScore * 1.15;
+            }
+
+            if (scaleBeamGroup) {
+                const tilt = -0.28 * (1 - m.reformScore);
+                scaleBeamGroup.rotation.z = tilt;
+                if (leftScalePan) leftScalePan.rotation.z = -tilt;
+                if (rightScalePan) rightScalePan.rotation.z = -tilt;
+            }
+
+            // Dynamic Atmospheric & Material Vibrance linked to SDG 4 Policy Sliders
+            const v = m.reformScore;
+            if (scene && scene.background && scene.fog) {
+                const baseBg = new THREE.Color(0x1e293b);
+                const vibrantBg = new THREE.Color(0x2d4363);
+                scene.background.copy(baseBg).lerp(vibrantBg, v);
+                scene.fog.color.copy(scene.background);
+                scene.fog.density = 0.016 - v * 0.008;
+            }
+
+            if (hemiLight) {
+                hemiLight.color.copy(new THREE.Color(0xe2e8f0)).lerp(new THREE.Color(0xfffbeb), v);
+                hemiLight.groundColor.copy(new THREE.Color(0x475569)).lerp(new THREE.Color(0x64748b), v);
+                hemiLight.intensity = 1.45 + v * 0.65;
+            }
+
+            zonePointLights.forEach((zp) => {
+                zp.light.color.copy(zp.baseColor).lerp(zp.vibrantColor, v);
+                zp.light.intensity = zp.baseIntensity + v * 1.1;
+            });
+
+            if (warmReformLight) {
+                warmReformLight.intensity = 1.8 + v * 2.0;
+            }
+
+            if (vibrantMaterials.wood) {
+                vibrantMaterials.wood.color.copy(new THREE.Color(0xffffff)).lerp(new THREE.Color(0xfde68a), v * 0.55);
+            }
+            if (vibrantMaterials.steel) {
+                vibrantMaterials.steel.color.copy(new THREE.Color(0x64748b)).lerp(new THREE.Color(0x38bdf8), v * 0.55);
+            }
+            if (vibrantMaterials.amber) {
+                vibrantMaterials.amber.emissiveIntensity = 0.35 + v * 0.85;
+            }
+            if (vibrantMaterials.shaftMat) {
+                vibrantMaterials.shaftMat.color.copy(new THREE.Color(0xbae6fd)).lerp(new THREE.Color(0xfef08a), v);
+                vibrantMaterials.shaftMat.opacity = 0.085 + v * 0.12;
+            }
+            if (vibrantMaterials.windowPaneMat) {
+                vibrantMaterials.windowPaneMat.color.copy(new THREE.Color(0xe0f2fe)).lerp(new THREE.Color(0xfef9c3), v);
+                vibrantMaterials.windowPaneMat.opacity = 0.45 + v * 0.4;
+            }
+            if (dustPoints && dustPoints.material) {
+                dustPoints.material.color.copy(new THREE.Color(0xe2e8f0)).lerp(new THREE.Color(0xfde047), v);
+                dustPoints.material.opacity = 0.35 + v * 0.35;
+            }
+            if (glowingPortalMat) {
+                glowingPortalMat.color.copy(new THREE.Color(0xfef3c7)).lerp(new THREE.Color(0xfde047), v);
+            }
+
+            const leversBar = document.getElementById('policyLeversBar');
+            if (leversBar) {
+                leversBar.style.borderColor = v > 0.05
+                    ? `rgba(251, 191, 36, ${(0.3 + v * 0.55).toFixed(2)})`
+                    : 'rgba(51, 65, 85, 0.75)';
+                leversBar.style.boxShadow = v > 0.05
+                    ? `0 0 ${Math.round(16 + v * 24)}px rgba(245, 158, 11, ${(0.12 + v * 0.25).toFixed(2)})`
+                    : '';
+            }
+
+            if (hoveredTarget && renderer && scene && camera) {
+                showObjectTooltip(hoveredTarget);
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // =====================================================================
+        // 4. UI INTERACTION HANDLERS, RAYCASTING & SCROLL LOOP
+        // =====================================================================
+        function setIncomeFilter(tier) {
+            activeTier = tier;
+            ['all', 'high_fsm', 'low_fsm'].forEach((id) => {
+                const btn = document.getElementById(`pill-${id}`);
+                if (!btn) return;
+                if (id === tier) {
+                    btn.className = 'income-pill px-3 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+                } else {
+                    btn.className = 'income-pill px-3 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer';
+                }
+            });
+            syncPhysicalObjectsToData();
+        }
+
+        function toggleLeversBar() {
+            const bar = document.getElementById('policyLeversBar');
+            const chev = document.getElementById('leversChevron');
+            if (!bar) return;
+            const isHidden = bar.classList.toggle('hidden');
+            if (chev) chev.innerHTML = isHidden ? '&#9656;' : '&#9662;';
+        }
+
+        function applyPolicyLevers() {
+            const uEl = document.getElementById('simUnified');
+            reformState.overall = uEl ? Number(uEl.value) : 0;
+
+            const lblU = document.getElementById('lblUnifiedReform');
+            if (lblU) {
+                lblU.textContent = reformState.overall === 0
+                    ? '0% (2025 Baseline)'
+                    : `+${reformState.overall}% SDG 4 Acceleration`;
+            }
+
+            syncPhysicalObjectsToData();
+        }
+
+        function resetPolicyLevers() {
+            const uEl = document.getElementById('simUnified');
+            if (uEl) uEl.value = 0;
+            applyPolicyLevers();
+        }
+
+        function jumpToZone(targetFraction) {
+            const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            window.scrollTo({
+                top: targetFraction * maxScroll,
+                behavior: 'smooth'
+            });
+        }
+
+        function showObjectTooltip(targetRecord, clientX, clientY) {
+            const tooltip = document.getElementById('objectTooltip');
+            if (!tooltip || !targetRecord || !targetRecord.getTooltip) return;
+            const info = targetRecord.getTooltip();
+
+            document.getElementById('ttZoneTag').textContent = info.zone;
+            document.getElementById('ttObjectType').textContent = info.type;
+            document.getElementById('ttTitle').textContent = info.title;
+            document.getElementById('ttBigNumber').textContent = info.big;
+            document.getElementById('ttSubStat').textContent = info.sub;
+            document.getElementById('ttTakeaway').textContent = info.desc;
+
+            tooltip.classList.remove('hidden');
+            if (typeof clientX === 'number' && typeof clientY === 'number') {
+                const pad = 16;
+                const rect = tooltip.getBoundingClientRect();
+                const left = Math.min(window.innerWidth - rect.width - pad, Math.max(pad, clientX + 16));
+                const top = Math.min(window.innerHeight - rect.height - pad, Math.max(pad, clientY + 16));
+                tooltip.style.left = `${left}px`;
+                tooltip.style.top = `${top}px`;
+            }
+        }
+
+        function hideObjectTooltip() {
+            const tooltip = document.getElementById('objectTooltip');
+            if (tooltip) tooltip.classList.add('hidden');
+        }
+
+        function handlePointerInspect(clientX, clientY) {
+            if (!raycaster || !camera || !interactiveMeshes.length) return;
+            mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+            mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouseNDC, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes, false);
+            const container = document.getElementById('webgl-container');
+
+            if (hits.length > 0 && hits[0].object.userData.interactiveTarget) {
+                const nextTarget = hits[0].object.userData.interactiveTarget;
+                if (hoveredTarget !== nextTarget) {
+                    if (hoveredTarget) setTargetHighlight(hoveredTarget, false);
+                    hoveredTarget = nextTarget;
+                    setTargetHighlight(hoveredTarget, true);
+                }
+                if (container) container.classList.add('hovering-object');
+                showObjectTooltip(hoveredTarget, clientX, clientY);
+                if (renderer && scene && camera) renderer.render(scene, camera);
+            } else {
+                if (hoveredTarget) {
+                    setTargetHighlight(hoveredTarget, false);
+                    hoveredTarget = null;
+                    if (renderer && scene && camera) renderer.render(scene, camera);
+                }
+                if (container) container.classList.remove('hovering-object');
+                hideObjectTooltip();
+            }
+        }
+
+        function onWindowScroll() {
+            const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            targetScroll = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateSceneForScroll(currentScroll, true);
+        }
+
+        function animateLoop() {
+            requestAnimationFrame(animateLoop);
+            if (Math.abs(targetScroll - currentScroll) > 0.00005) {
+                currentScroll += (targetScroll - currentScroll) * 0.14;
+                updateSceneForScroll(currentScroll, false);
+            }
+        }
+
+        window.onload = function () {
+            try {
+                initThreeScene();
+                window.addEventListener('scroll', onWindowScroll, { passive: true });
+                window.addEventListener('resize', onWindowResize);
+                window.addEventListener('mousemove', (e) => handlePointerInspect(e.clientX, e.clientY));
+                window.addEventListener('click', (e) => handlePointerInspect(e.clientX, e.clientY));
+                window.addEventListener('touchstart', (e) => {
+                    if (e.touches && e.touches.length > 0) {
+                        handlePointerInspect(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+                animateLoop();
+            } catch (err) {
+                console.error('3D Scene Initialization Error:', err);
+            }
+        };
+    </script>
+</body>
+</html>
